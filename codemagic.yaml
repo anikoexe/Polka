@@ -1,0 +1,64 @@
+workflows:
+  polka-android-apk:
+    name: Сборка APK (Полка)
+    max_build_duration: 30
+    instance_type: linux_x2
+    environment:
+      java: 21
+      groups:
+        - polka_secrets
+    scripts:
+      - name: Подготовить google-services.json
+        script: |
+          set -e
+          if [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
+            mkdir -p app
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "app/google-services.json загружен из Codemagic Environment Variables."
+          elif [ -f app/google-services.json ]; then
+            echo "Используется app/google-services.json из репозитория."
+          else
+            echo "ОШИБКА: добавьте переменную GOOGLE_SERVICES_JSON в группу polka_secrets в Codemagic!"
+            exit 1
+          fi
+
+      - name: Подготовить ключ подписи (с тем же SHA-1 для Firebase)
+        script: |
+          set -e
+          if [ -n "${DEBUG_KEYSTORE_BASE64:-}" ]; then
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > debug.keystore
+            echo "Ключ подписи декодирован из DEBUG_KEYSTORE_BASE64."
+          elif [ -f debug.keystore.base64 ]; then
+            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
+            echo "Ключ подписи декодирован из debug.keystore.base64 в репозитории."
+          else
+            echo "ОШИБКА: добавьте переменную DEBUG_KEYSTORE_BASE64 в группу polka_secrets в Codemagic!"
+            exit 1
+          fi
+          cp debug.keystore /tmp/polka-upload.jks
+          keytool -changealias \
+            -alias androiddebugkey \
+            -destalias upload \
+            -keystore /tmp/polka-upload.jks \
+            -storepass android \
+            -keypass android
+          chmod +x gradlew
+
+      - name: Установить Android SDK 37 и настроить local.properties
+        script: |
+          set -e
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          echo "sdk.dir=$SDK_ROOT" > local.properties
+          SDKMANAGER="$(command -v sdkmanager || echo "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager")"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-37.0" || "$SDKMANAGER" "platforms;android-37"
+
+      - name: Собрать Release APK (с Firebase и reCAPTCHA App Check)
+        script: |
+          set -e
+          KEYSTORE_PATH=/tmp/polka-upload.jks \
+          STORE_PASSWORD=android \
+          KEY_PASSWORD=android \
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+    artifacts:
+      - app/build/outputs/apk/release/app-release.apk
