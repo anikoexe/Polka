@@ -1,0 +1,164 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.readingGoalYearly is int && data.readingGoalYearly >= 1 && data.readingGoalYearly <= 500 &&
+             data.shelfTheme in ['CELESTIAL', 'WALNUT', 'PARCHMENT', 'EMERALD', 'CHICKEN_CURRY', 'MAGIC_ACADEMY', 'ELVEN_FOREST', 'CYBER_ARCHIVE'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLibraryItem(data) {
+      return data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.category in ['BOOK', 'MOVIE', 'SERIES', 'RECIPE'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.creator is string && data.creator.size() <= 120 &&
+             data.description is string && data.description.size() <= 4000 &&
+             data.status in ['PLANNED', 'ACTIVE', 'DONE'] &&
+             data.rating is int && data.rating >= 0 && data.rating <= 10 &&
+             data.year is string && data.year.size() <= 16 &&
+             data.genre is string && data.genre.size() <= 80 &&
+             data.coverUrl is string && data.coverUrl.size() <= 1200 &&
+             data.spineColorHex is string && data.spineColorHex.size() <= 12 &&
+             data.accentColorHex is string && data.accentColorHex.size() <= 12 &&
+             data.pageCount is int && data.pageCount >= 0 && data.pageCount <= 10000 &&
+             data.currentProgress is int && data.currentProgress >= 0 && data.currentProgress <= 10000 &&
+             data.featuredOnShelf is bool &&
+             data.shelfOrder is int && data.shelfOrder >= 0 && data.shelfOrder <= 100000 &&
+             data.notes is string && data.notes.size() <= 8000 &&
+             data.sampleContent is string && data.sampleContent.size() <= 12000 &&
+             data.localFileUri is string && data.localFileUri.size() <= 800 &&
+             data.localFileName is string && data.localFileName.size() <= 200 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBookmarkQuote(data) {
+      return data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.itemId is string && isValidId(data.itemId) &&
+             data.itemTitle is string && data.itemTitle.size() >= 1 && data.itemTitle.size() <= 160 &&
+             data.locationLabel is string && data.locationLabel.size() <= 60 &&
+             data.quoteText is string && data.quoteText.size() >= 1 && data.quoteText.size() <= 1500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'readingGoalYearly', 'shelfTheme', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'readingGoalYearly', 'shelfTheme', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'readingGoalYearly', 'shelfTheme', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /items/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'category', 'title', 'creator', 'description', 'status',
+                           'rating', 'year', 'genre', 'coverUrl', 'spineColorHex', 'accentColorHex',
+                           'pageCount', 'currentProgress', 'featuredOnShelf', 'shelfOrder',
+                           'notes', 'sampleContent', 'localFileUri', 'localFileName',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'category', 'title', 'creator', 'description', 'status',
+                           'rating', 'year', 'genre', 'coverUrl', 'spineColorHex', 'accentColorHex',
+                           'pageCount', 'currentProgress', 'featuredOnShelf', 'shelfOrder',
+                           'notes', 'sampleContent', 'localFileUri', 'localFileName',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidLibraryItem(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         isValidLibraryItem(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'category', 'title', 'creator', 'description', 'status',
+                           'rating', 'year', 'genre', 'coverUrl', 'spineColorHex', 'accentColorHex',
+                           'pageCount', 'currentProgress', 'featuredOnShelf', 'shelfOrder',
+                           'notes', 'sampleContent', 'localFileUri', 'localFileName',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isOwner(userId) && isValidId(bookmarkId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(bookmarkId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'itemId', 'itemTitle', 'locationLabel', 'quoteText',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'itemId', 'itemTitle', 'locationLabel', 'quoteText',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidBookmarkQuote(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(bookmarkId) &&
+                         isValidBookmarkQuote(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().itemId == existing().itemId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'itemTitle', 'locationLabel', 'quoteText', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(bookmarkId);
+      }
+    }
+  }
+}

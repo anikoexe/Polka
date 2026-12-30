@@ -1,0 +1,83 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Профиль пользователя и настройки библиотеки Полка",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID владельца" },
+        "displayName": { "type": "string", "description": "Имя пользователя" },
+        "readingGoalYearly": { "type": "integer", "description": "Цель по книгам на год" },
+        "shelfTheme": { "type": "string", "enum": ["CELESTIAL", "WALNUT", "PARCHMENT", "EMERALD", "CHICKEN_CURRY", "MAGIC_ACADEMY", "ELVEN_FOREST", "CYBER_ARCHIVE"], "description": "Тема оформления полок" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Серверная метка создания (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Серверная метка обновления (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "displayName", "readingGoalYearly", "shelfTheme", "createdAt", "updatedAt"]
+    },
+    "LibraryItem": {
+      "title": "LibraryItem",
+      "description": "Элемент личной полки: книга, фильм, сериал или рецепт",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID владельца" },
+        "category": { "type": "string", "enum": ["BOOK", "MOVIE", "SERIES", "RECIPE"] },
+        "title": { "type": "string", "description": "Название произведения или рецепта" },
+        "creator": { "type": "string", "description": "Автор, режиссёр или кухня" },
+        "description": { "type": "string", "description": "Описание" },
+        "status": { "type": "string", "enum": ["PLANNED", "ACTIVE", "DONE"] },
+        "rating": { "type": "integer", "description": "Оценка от 0 (без оценки) до 10" },
+        "year": { "type": "string" },
+        "genre": { "type": "string" },
+        "coverUrl": { "type": "string" },
+        "spineColorHex": { "type": "string" },
+        "accentColorHex": { "type": "string" },
+        "pageCount": { "type": "integer" },
+        "currentProgress": { "type": "integer" },
+        "featuredOnShelf": { "type": "boolean" },
+        "shelfOrder": { "type": "integer" },
+        "notes": { "type": "string" },
+        "sampleContent": { "type": "string" },
+        "localFileUri": { "type": "string" },
+        "localFileName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Серверная метка создания (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Серверная метка обновления (FieldValue.serverTimestamp())" }
+      },
+      "required": [
+        "userId", "category", "title", "creator", "description", "status",
+        "rating", "year", "genre", "coverUrl", "spineColorHex", "accentColorHex",
+        "pageCount", "currentProgress", "featuredOnShelf", "shelfOrder",
+        "notes", "sampleContent", "localFileUri", "localFileName",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "BookmarkQuote": {
+      "title": "BookmarkQuote",
+      "description": "Закладка, цитата или заметка, привязанная к элементу полки",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "itemId": { "type": "string" },
+        "itemTitle": { "type": "string" },
+        "locationLabel": { "type": "string" },
+        "quoteText": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Серверная метка создания (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Серверная метка обновления (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "itemId", "itemTitle", "locationLabel", "quoteText", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Профиль и настройки библиотеки пользователя"
+    },
+    "/users/{userId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/LibraryItem" },
+      "description": "Книги, фильмы, сериалы и рецепты на полках пользователя"
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/BookmarkQuote" },
+      "description": "Закладки и цитаты пользователя"
+    }
+  }
+}

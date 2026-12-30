@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="polka_midnight">#FF0D162B</color>
+    <color name="polka_gold">#FFE5BE6C</color>
+    <color name="polka_cream">#FFF6EFE2</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>
