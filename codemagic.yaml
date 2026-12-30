@@ -22,26 +22,46 @@ workflows:
             exit 1
           fi
 
-      - name: Подготовить ключ подписи (с тем же SHA-1 для Firebase)
+      - name: Подготовить ключ подписи и показать SHA-1 для Firebase
         script: |
           set -e
           if [ -n "${DEBUG_KEYSTORE_BASE64:-}" ]; then
-            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > debug.keystore
-            echo "Ключ подписи декодирован из DEBUG_KEYSTORE_BASE64."
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > /tmp/polka-source.jks
+            cp /tmp/polka-source.jks /tmp/polka-upload.jks
+            keytool -changealias \
+              -alias androiddebugkey \
+              -destalias upload \
+              -keystore /tmp/polka-upload.jks \
+              -storepass android \
+              -keypass android || true
+            echo "Использован ключ из переменной DEBUG_KEYSTORE_BASE64."
           elif [ -f debug.keystore.base64 ]; then
-            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
-            echo "Ключ подписи декодирован из debug.keystore.base64 в репозитории."
+            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > /tmp/polka-upload.jks
+            keytool -changealias \
+              -alias androiddebugkey \
+              -destalias upload \
+              -keystore /tmp/polka-upload.jks \
+              -storepass android \
+              -keypass android || true
+            echo "Использован ключ из debug.keystore.base64 в репозитории."
           else
-            echo "ОШИБКА: добавьте переменную DEBUG_KEYSTORE_BASE64 в группу polka_secrets в Codemagic!"
-            exit 1
+            echo "debug.keystore.base64 отсутствует — создаём новый ключ подписи прямо в Codemagic..."
+            rm -f /tmp/polka-upload.jks
+            keytool -genkeypair \
+              -keystore /tmp/polka-upload.jks \
+              -storetype JKS \
+              -alias upload \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass android \
+              -keypass android \
+              -dname "CN=Polka, OU=App, O=Polka, L=City, S=State, C=RU"
           fi
-          cp debug.keystore /tmp/polka-upload.jks
-          keytool -changealias \
-            -alias androiddebugkey \
-            -destalias upload \
-            -keystore /tmp/polka-upload.jks \
-            -storepass android \
-            -keypass android
+          echo "========================================================"
+          echo "SHA-1 для Firebase Console (вставить один раз, если вход через Google выдаст ошибку):"
+          keytool -list -v -keystore /tmp/polka-upload.jks -alias upload -storepass android | grep -E "SHA1:|SHA256:"
+          echo "========================================================"
           chmod +x gradlew
 
       - name: Установить Android SDK 37 и настроить local.properties
