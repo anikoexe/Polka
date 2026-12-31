@@ -40,40 +40,78 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Настроить Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Принять лицензии и установить SDK 37
+      - name: Принять лицензии и установить Android SDK 37
         shell: bash
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-37.0" || sdkmanager "platforms;android-37"
+          set -e
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "sdk.dir=$SDK_ROOT" > local.properties
+
+          if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1)"
+          fi
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager не найден в $SDK_ROOT"
+            exit 1
+          fi
+          echo "Используем sdkmanager: $SDKMANAGER"
+
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37.0" || \
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37" || \
+            echo "Предупреждение: platforms;android-37(.0) не установился заранее, попробуем автозагрузку Gradle."
 
       - name: Настроить Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Подготовить ключ подписи (из секрета или репо)
+      - name: Подготовить ключ подписи и показать SHA-1 для Firebase
         shell: bash
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
+          set -e
+          KEYSTORE_OUT="${{ runner.temp }}/polka-upload.jks"
           if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
-            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > debug.keystore
-            echo "Ключ подписи декодирован из GitHub Secret DEBUG_KEYSTORE_BASE64."
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_OUT"
+            keytool -changealias \
+              -alias androiddebugkey \
+              -destalias upload \
+              -keystore "$KEYSTORE_OUT" \
+              -storepass android \
+              -keypass android || true
+            echo "Использован ключ из GitHub Secret DEBUG_KEYSTORE_BASE64."
           elif [ -f debug.keystore.base64 ]; then
-            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
-            echo "Ключ подписи декодирован из debug.keystore.base64 в репозитории."
+            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > "$KEYSTORE_OUT"
+            keytool -changealias \
+              -alias androiddebugkey \
+              -destalias upload \
+              -keystore "$KEYSTORE_OUT" \
+              -storepass android \
+              -keypass android || true
+            echo "Использован ключ из debug.keystore.base64 в репозитории."
           else
-            echo "::error::Ключ подписи не найден! Добавьте секрет DEBUG_KEYSTORE_BASE64 в GitHub → Settings → Secrets and variables → Actions."
-            exit 1
+            echo "debug.keystore.base64 отсутствует — создаём новый ключ подписи прямо в GitHub Actions..."
+            rm -f "$KEYSTORE_OUT"
+            keytool -genkeypair \
+              -keystore "$KEYSTORE_OUT" \
+              -storetype JKS \
+              -alias upload \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass android \
+              -keypass android \
+              -dname "CN=Polka, OU=App, O=Polka, L=City, S=State, C=RU"
           fi
-          cp debug.keystore "${{ runner.temp }}/polka-upload.jks"
-          keytool -changealias \
-            -alias androiddebugkey \
-            -destalias upload \
-            -keystore "${{ runner.temp }}/polka-upload.jks" \
-            -storepass android \
-            -keypass android
+          echo "========================================================"
+          echo "SHA-1 для Firebase Console (добавить один раз, если вход через Google выдаст ошибку):"
+          keytool -list -v -keystore "$KEYSTORE_OUT" -alias upload -storepass android | grep -E "SHA1:|SHA256:"
+          echo "========================================================"
           chmod +x gradlew
 
       - name: Собрать Release APK (с Firebase и reCAPTCHA App Check)

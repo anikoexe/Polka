@@ -2,7 +2,7 @@ workflows:
   polka-android-apk:
     name: Сборка APK (Полка)
     max_build_duration: 30
-    instance_type: linux_x2
+    instance_type: mac_mini_m2
     environment:
       java: 21
       groups:
@@ -25,9 +25,11 @@ workflows:
       - name: Подготовить ключ подписи и показать SHA-1 для Firebase
         script: |
           set -e
+          decode_b64() {
+            tr -d '[:space:]' | (base64 -d 2>/dev/null || base64 -D)
+          }
           if [ -n "${DEBUG_KEYSTORE_BASE64:-}" ]; then
-            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > /tmp/polka-source.jks
-            cp /tmp/polka-source.jks /tmp/polka-upload.jks
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | decode_b64 > /tmp/polka-upload.jks
             keytool -changealias \
               -alias androiddebugkey \
               -destalias upload \
@@ -36,7 +38,7 @@ workflows:
               -keypass android || true
             echo "Использован ключ из переменной DEBUG_KEYSTORE_BASE64."
           elif [ -f debug.keystore.base64 ]; then
-            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > /tmp/polka-upload.jks
+            decode_b64 < debug.keystore.base64 > /tmp/polka-upload.jks
             keytool -changealias \
               -alias androiddebugkey \
               -destalias upload \
