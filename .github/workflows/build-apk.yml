@@ -76,26 +76,38 @@ jobs:
         run: |
           set -e
           KEYSTORE_OUT="${{ runner.temp }}/polka-upload.jks"
+          USE_GENERATED=1
+
           if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
-            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_OUT"
-            keytool -changealias \
-              -alias androiddebugkey \
-              -destalias upload \
-              -keystore "$KEYSTORE_OUT" \
-              -storepass android \
-              -keypass android || true
-            echo "Использован ключ из GitHub Secret DEBUG_KEYSTORE_BASE64."
+            if printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_OUT" 2>/dev/null && \
+               keytool -list -keystore "$KEYSTORE_OUT" -storepass android >/dev/null 2>&1; then
+              keytool -changealias \
+                -alias androiddebugkey \
+                -destalias upload \
+                -keystore "$KEYSTORE_OUT" \
+                -storepass android \
+                -keypass android >/dev/null 2>&1 || true
+              echo "Использован ключ из GitHub Secret DEBUG_KEYSTORE_BASE64."
+              USE_GENERATED=0
+            else
+              echo "::warning::Секрет DEBUG_KEYSTORE_BASE64 невалидный (ошибка base64/keystore) — создаём новый рабочий ключ автоматически!"
+            fi
           elif [ -f debug.keystore.base64 ]; then
-            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > "$KEYSTORE_OUT"
-            keytool -changealias \
-              -alias androiddebugkey \
-              -destalias upload \
-              -keystore "$KEYSTORE_OUT" \
-              -storepass android \
-              -keypass android || true
-            echo "Использован ключ из debug.keystore.base64 в репозитории."
-          else
-            echo "debug.keystore.base64 отсутствует — создаём новый ключ подписи прямо в GitHub Actions..."
+            if tr -d '[:space:]' < debug.keystore.base64 | base64 -d > "$KEYSTORE_OUT" 2>/dev/null && \
+               keytool -list -keystore "$KEYSTORE_OUT" -storepass android >/dev/null 2>&1; then
+              keytool -changealias \
+                -alias androiddebugkey \
+                -destalias upload \
+                -keystore "$KEYSTORE_OUT" \
+                -storepass android \
+                -keypass android >/dev/null 2>&1 || true
+              echo "Использован ключ из debug.keystore.base64 в репозитории."
+              USE_GENERATED=0
+            fi
+          fi
+
+          if [ "$USE_GENERATED" -eq 1 ]; then
+            echo "Создаём новый ключ подписи прямо в GitHub Actions..."
             rm -f "$KEYSTORE_OUT"
             keytool -genkeypair \
               -keystore "$KEYSTORE_OUT" \
@@ -108,6 +120,7 @@ jobs:
               -keypass android \
               -dname "CN=Polka, OU=App, O=Polka, L=City, S=State, C=RU"
           fi
+
           echo "========================================================"
           echo "SHA-1 для Firebase Console (добавить один раз, если вход через Google выдаст ошибку):"
           keytool -list -v -keystore "$KEYSTORE_OUT" -alias upload -storepass android | grep -E "SHA1:|SHA256:"
