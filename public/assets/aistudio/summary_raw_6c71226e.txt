@@ -1,0 +1,147 @@
+
+
+<table>
+    <tr>
+        <th>Gradle Root Project</th>
+        <th>Requested Tasks</th>
+        <th>Gradle Version</th>
+        <th>Build Outcome</th>
+        <th>Build&nbsp;Scan®</th>
+    </tr>
+    <tr>
+        <td>Полка</td>
+        <td>:app:assembleRelease</td>
+        <td align='center'>9.3.1</td>
+        <td align='center'>:x:</td>
+        <td><a href="https://scans.gradle.com" rel="nofollow" target="_blank"><img src="https://img.shields.io/badge/Not%20published-lightgrey" alt="Build Scan not published" /></a></td>
+    </tr>
+</table>
+    
+<details>
+<summary><h4>Caching for Gradle actions was enabled - expand for details</h4></summary>
+
+- [Cache was enabled](https://github.com/gradle/actions/blob/main/docs/setup-gradle.md#caching-build-state-between-jobs). Action attempted to both restore and save the Gradle User Home.
+- [Cache cleanup was disabled due to build failure](https://github.com/gradle/actions/blob/main/docs/setup-gradle.md#configuring-cache-cleanup). Use `cache-cleanup: always` to override this behavior.
+
+
+<table>
+    <tr><td></td><th>Count</th><th>Total Size (Mb)</th><th>Total Time (ms)</tr>
+    <tr><td>Entries Restored</td>
+        <td>3</td>
+        <td>0</td>
+        <td>1179</td>
+    </tr>
+    <tr><td>Entries Saved</td>
+        <td>8</td>
+        <td>706</td>
+        <td>15733</td>
+    </tr>
+</table>
+    
+
+<h5>Cache Entry Details</h5>
+<pre>
+    Entry: Gradle User Home
+    Requested Key : gradle-home-v1|Linux-X64|build-release-apk[55ca6fea01c420ebc8f45409d64c54e7]-d75de92a7df6850313cbd8bad08bb06926d0546e
+    Restored  Key : gradle-home-v1|Linux-X64|build-release-apk[55ca6fea01c420ebc8f45409d64c54e7]-b3d0b59f1b4b5ba8c8596f7e3d306fc5b92737d3
+              Size: 0 MB (6123 B)
+              Time: 462 ms
+              (Entry restored: partial match found)
+    Saved     Key : gradle-home-v1|Linux-X64|build-release-apk[55ca6fea01c420ebc8f45409d64c54e7]-d75de92a7df6850313cbd8bad08bb06926d0546e
+              Size: 2 MB (1963887 B)
+              Time: 789 ms
+              (Entry saved)
+---
+Entry: /home/runner/.gradle/caches/jars-*/*/
+    Requested Key : gradle-instrumented-jars-v1-1b54dc6bf01775b6210fc566e56636e3
+    Restored  Key : gradle-instrumented-jars-v1-1b54dc6bf01775b6210fc566e56636e3
+              Size: 0 MB (59658 B)
+              Time: 430 ms
+              (Entry restored: exact match found)
+    Saved     Key : gradle-instrumented-jars-v1-e0c1917e5095cdd6bbfc99f0993dbc7b
+              Size: 0 MB (68959 B)
+              Time: 530 ms
+              (Entry saved)
+---
+Entry: /home/runner/.gradle/caches/*/groovy-dsl/*/
+    Requested Key : gradle-groovy-dsl-v1-de457e2c7dad107c4ac3fd83e74ac462
+    Restored  Key : gradle-groovy-dsl-v1-de457e2c7dad107c4ac3fd83e74ac462
+              Size: 0 MB (91875 B)
+              Time: 287 ms
+              (Entry restored: exact match found)
+    Saved     Key : gradle-groovy-dsl-v1-ddc4c053219add3a1d35faf4179d3db6
+              Size: 0 MB (108649 B)
+              Time: 679 ms
+              (Entry saved)
+---
+Entry: /home/runner/work/Polka/Polka/.gradle/configuration-cache
+    Requested Key : 
+    Restored  Key : 
+              Size: 
+              Time: 
+              (Entry not restored: not requested)
+    Saved     Key : 
+              Size: 
+              Time: 
+              (Entry not saved: No encryption key provided)
+---
+Entry: /home/runner/.gradle/caches/9.3.1/generated-gradle-jars/gradle-api-9.3.1.jar
+    Requested Key : 
+    Restored  Key : 
+              Size: 
+              Time: 
+              (Entry not restored: not requested)
+    Saved     Key : gradle-generated-gradle-jars-v1-cb4b032a7d08b9bf1e84e9eacaebcc29
+              Size: 40 MB (41993403 B)
+              Time: 1916 ms
+              (Entry saved)
+---
+Entry: /home/runner/.gradle/wrapper/dists/gradle-9.3.1-bin/23ovyewtku6u96viwx3xl3oks
+    Requested Key : 
+    Restored  Key : 
+              Size: 
+              Time: 
+              (Entry not restored: not requested)
+    Saved     Key : gradle-wrapper-zips-v1-8c0de4c6bda6041d6e054bf825a89c98
+              Size: 130 MB (136340087 B)
+              Time: 2528 ms
+              (Entry saved)
+---
+Entry: /home/runner/.gradle/caches/modules-*/files-*/*/*/*/*
+    Requested Key : 
+    Restored  Key : 
+              Size: 
+              Time: 
+              (Entry not restored: not requested)
+    Saved     Key : gradle-dependencies-v1-4caa184a165fe1a18353146422898885
+              Size: 442 MB (463773682 B)
+              Time: 4791 ms
+              (Entry saved)
+---
+Entry: /home/runner/.gradle/caches/*/kotlin-dsl/accessors/*/
+/home/runner/.gradle/caches/*/kotlin-dsl/scripts/*/
+    Requested Key : 
+    Restored  Key : 
+              Size: 
+              Time: 
+              (Entry not restored: not requested)
+    Saved     Key : gradle-kotlin-dsl-v1-655b7070889031b9248370648660ad01
+              Size: 0 MB (88664 B)
+              Time: 544 ms
+              (Entry saved)
+---
+Entry: /home/runner/.gradle/caches/transforms-4/*/
+/home/runner/.gradle/caches/*/transforms/*/
+    Requested Key : 
+    Restored  Key : 
+              Size: 
+              Time: 
+              (Entry not restored: not requested)
+    Saved     Key : gradle-transforms-v1-bf07c4c6aa8b64c2a6617e6869c90311
+              Size: 92 MB (96219117 B)
+              Time: 3956 ms
+              (Entry saved)
+
+</pre>
+</details>
+    

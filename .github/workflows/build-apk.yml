@@ -18,21 +18,57 @@ jobs:
       - name: Получить код из репозитория
         uses: actions/checkout@v4
 
-      - name: Подготовить google-services.json (из секрета или репо)
+      - name: Подготовить и проверить google-services.json
         shell: bash
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            mkdir -p app
-            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
-            echo "google-services.json загружен из GitHub Secret."
-          elif [ -f app/google-services.json ]; then
-            echo "Используется app/google-services.json из репозитория."
-          else
-            echo "::error::Файл app/google-services.json не найден! Добавьте секрет GOOGLE_SERVICES_JSON в GitHub → Settings → Secrets and variables → Actions."
-            exit 1
-          fi
+          python3 - <<'PY'
+          import json, os, re, sys
+
+          out_path = "app/google-services.json"
+          secret = os.environ.get("GOOGLE_SERVICES_JSON", "")
+          source = "GitHub Secret GOOGLE_SERVICES_JSON"
+
+          if secret and secret.strip():
+              raw = secret
+          elif os.path.exists(out_path):
+              source = "файл app/google-services.json из репозитория"
+              with open(out_path, "r", encoding="utf-8-sig") as f:
+                  raw = f.read()
+          else:
+              print("::error::Файл app/google-services.json не найден! Добавьте секрет GOOGLE_SERVICES_JSON в GitHub → Settings → Secrets and variables → Actions.")
+              sys.exit(1)
+
+          cleaned = raw.lstrip("\ufeff").strip()
+          # Убираем случайные ```json ... ``` при копировании из чата
+          cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
+          cleaned = re.sub(r"\s*```$", "", cleaned)
+          cleaned = cleaned.strip()
+
+          # Заменяем типографские кавычки, если браузер/клавиатура их подменили
+          cleaned = cleaned.replace("\u201c", '"').replace("\u201d", '"').replace("\u00a0", " ")
+
+          try:
+              data = json.loads(cleaned)
+          except json.JSONDecodeError as e:
+              first = cleaned[:1] if cleaned else ""
+              last = cleaned[-1:] if cleaned else ""
+              print(f"::error::Невалидный JSON в {source}: {e.msg} (строка {e.lineno}, позиция {e.colno}; длина={len(cleaned)}, начало={first!r}, конец={last!r}). Полностью перезапишите секрет GOOGLE_SERVICES_JSON одной чистой строкой.")
+              sys.exit(1)
+
+          if not isinstance(data, dict) or "project_info" not in data or "client" not in data:
+              keys = list(data.keys()) if isinstance(data, dict) else [type(data).__name__]
+              print(f"::error::В {source} нет нужных полей project_info/client (найдено: {keys}). Проверьте, что вставили именно google-services.json.")
+              sys.exit(1)
+
+          os.makedirs("app", exist_ok=True)
+          with open(out_path, "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2)
+              f.write("\n")
+
+          print(f"OK: {source} проверен и записан в {out_path} ({len(cleaned)} байт).")
+          PY
 
       - name: Установить Java 21
         uses: actions/setup-java@v4
